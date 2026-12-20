@@ -26,6 +26,17 @@ HAPAccessory          (ein Gerät, z. B. "Wohnzimmerlampe")
 
 ---
 
+## Accessory-IDs (aid)
+
+Jedes Gerät hat eine Nummer (aid), unter der die Home-App es führt. Die Bridge selbst hat die 1.
+
+- Ein Eintrag mit `ID` 0 bekommt beim Übernehmen die nächste Nummer über der höchsten je vergebenen.
+- Eine frei gewordene Nummer wird nicht wieder vergeben. Die Home-App führt ein entferntes Gerät unter seiner Nummer weiter. Ein neues Gerät unter derselben Nummer zeigt sie an, lässt es aber keinem Raum zuordnen.
+- Die höchste vergebene Nummer steht in der Eigenschaft `HighestAccessoryID`. Sie geht nicht in die Prüfsumme der Geräte ein, ihr Nachtragen erhöht `c#` nicht.
+- Bei einer Bridge aus einer älteren Version ist der Startwert die höchste vorhandene Nummer. Früher vergebene, inzwischen entfernte höhere Nummern kennt sie nicht.
+
+---
+
 ## Instance-ID-Schema (iid)
 
 Jedes Element im Accessory-Baum bekommt eine ganzzahlige iid, über die die Home-App es adressiert:

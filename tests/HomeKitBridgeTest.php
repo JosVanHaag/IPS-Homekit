@@ -41,6 +41,89 @@ class HomeKitBridgeTest extends HomeKitBaseTest
         $this->assertEquals(json_decode(file_get_contents(__DIR__ . '/exports/None.json'), true), $bridgeInterface->DebugAccessories());
     }
 
+    public function testAccessoryIDNotReused(): void
+    {
+        $bridgeID = IPS_CreateInstance($this->bridgeModuleID);
+
+        $vid = IPS_CreateVariable(0 /* Boolean */);
+
+        IPS_SetVariableCustomAction($vid, 10001); //Any valid ID will do
+
+        $accessory = [
+            'ID'         => 0,
+            'Name'       => 'Test',
+            'VariableID' => $vid
+        ];
+
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([$accessory]));
+        IPS_ApplyChanges($bridgeID);
+        $this->assertEquals(2, json_decode(IPS_GetProperty($bridgeID, 'AccessoryLightbulbSwitch'), true)[0]['ID']);
+
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([]));
+        IPS_ApplyChanges($bridgeID);
+
+        //A removed ID must not be handed out again. Home would not accept the new accessory under it
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([$accessory]));
+        IPS_ApplyChanges($bridgeID);
+        $this->assertEquals(3, json_decode(IPS_GetProperty($bridgeID, 'AccessoryLightbulbSwitch'), true)[0]['ID']);
+    }
+
+    public function testAccessoryIDCounterKeepsConfiguration(): void
+    {
+        $bridgeID = IPS_CreateInstance($this->bridgeModuleID);
+
+        $vid = IPS_CreateVariable(0 /* Boolean */);
+
+        IPS_SetVariableCustomAction($vid, 10001); //Any valid ID will do
+
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([
+            [
+                'ID'         => 46,
+                'Name'       => 'Test',
+                'VariableID' => $vid
+            ]
+        ]));
+        IPS_ApplyChanges($bridgeID);
+        $configurationNumber = IPS_GetProperty($bridgeID, 'ConfigurationNumber');
+
+        //A bridge from before the counter existed: catching up must not announce a new configuration
+        IPS_SetProperty($bridgeID, 'HighestAccessoryID', '');
+        IPS_ApplyChanges($bridgeID);
+        $this->assertEquals('46', IPS_GetProperty($bridgeID, 'HighestAccessoryID'));
+        $this->assertEquals($configurationNumber, IPS_GetProperty($bridgeID, 'ConfigurationNumber'));
+    }
+
+    public function testAccessoryIDAboveExisting(): void
+    {
+        $bridgeID = IPS_CreateInstance($this->bridgeModuleID);
+
+        $vid = IPS_CreateVariable(0 /* Boolean */);
+
+        IPS_SetVariableCustomAction($vid, 10001); //Any valid ID will do
+
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([
+            [
+                'ID'         => 46,
+                'Name'       => 'Test',
+                'VariableID' => $vid
+            ]
+        ]));
+        IPS_ApplyChanges($bridgeID);
+
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([]));
+        IPS_ApplyChanges($bridgeID);
+
+        IPS_SetProperty($bridgeID, 'AccessoryLightbulbSwitch', json_encode([
+            [
+                'ID'         => 0,
+                'Name'       => 'Test',
+                'VariableID' => $vid
+            ]
+        ]));
+        IPS_ApplyChanges($bridgeID);
+        $this->assertEquals(47, json_decode(IPS_GetProperty($bridgeID, 'AccessoryLightbulbSwitch'), true)[0]['ID']);
+    }
+
     public function testSetupCode(): void
     {
         $bridgeID = IPS_CreateInstance($this->bridgeModuleID);

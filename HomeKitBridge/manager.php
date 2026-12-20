@@ -41,6 +41,9 @@ class HomeKitManager
         //Save a hash over all accessory properties to only increment number on real changes
         ($this->registerProperty)('ConfigurationHash', '');
 
+        //Highest AccessoryID ever handed out. Not part of the hash
+        ($this->registerProperty)('HighestAccessoryID', '');
+
         //Add all accessory specific properties
         foreach (self::$supportedAccessories as $accessory) {
             ($this->registerProperty)(self::propertyPrefix . $accessory, '[]');
@@ -108,6 +111,10 @@ class HomeKitManager
             $highestID = $ids[0];
         }
 
+        //Never hand out an ID again that was used before. Home keeps a removed accessory
+        //under its old ID and does not accept a new accessory reusing it
+        $highestID = max($highestID, intval(IPS_GetProperty($this->instanceID, 'HighestAccessoryID')));
+
         //Update all properties
         $wasChanged = false;
         foreach (self::$supportedAccessories as $accessory) {
@@ -131,6 +138,13 @@ class HomeKitManager
             if ($wasUpdated) {
                 IPS_SetProperty($this->instanceID, self::propertyPrefix . $accessory, json_encode($datas));
             }
+        }
+
+        //Remember the highest ID handed out so far
+        $highestChanged = false;
+        if ($highestID > intval(IPS_GetProperty($this->instanceID, 'HighestAccessoryID'))) {
+            IPS_SetProperty($this->instanceID, 'HighestAccessoryID', strval($highestID));
+            $highestChanged = true;
         }
 
         //if we have no new ids, lets check if anything else has been changed
@@ -169,6 +183,10 @@ class HomeKitManager
             IPS_SetProperty($this->instanceID, 'ConfigurationNumber', intval(IPS_GetProperty($this->instanceID, 'ConfigurationNumber')) + 1);
 
             //Save. This will start a recursion. We need to be careful, that the recursion stops after this.
+            IPS_ApplyChanges($this->instanceID);
+        } elseif ($highestChanged) {
+
+            //Persist the counter without announcing a new configuration. The recursion stops as nothing changes
             IPS_ApplyChanges($this->instanceID);
         }
 
